@@ -3,6 +3,14 @@
 # Two ecosystems, the same two as VeilVoice: Cargo for everything that ships,
 # and GitHub Actions for everything that runs in CI. Nothing merges itself.
 # A major version arrives on its own; minor and patch updates are grouped.
+#
+# As in VeilVoice, a bump is applied to `main` by hand, in tilas01's name and
+# signed, and its pull request is then closed rather than merged, so every
+# commit on `main` is one he made.
+#
+# A new version waits a week before it is proposed. Most hijacked releases
+# are noticed and pulled within days, and a week keeps one out of this tree.
+# Security updates are not held back by this.
 
 version: 2
 
@@ -15,6 +23,21 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    # The cryptography and randomness crates move in step with VeilVoice,
+    # whose sealed files this service reads and writes. VeilVoice holds these
+    # majors for reasons written beside its own dependencies, and taking one
+    # here first would leave the two programs on different implementations of
+    # the same seal. Each entry covers majors only, so minor, patch and
+    # security updates still arrive.
+    ignore:
+      - dependency-name: "sha2"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "chacha20poly1305"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "getrandom"
+        update-types: ["version-update:semver-major"]
+    cooldown:
+      default-days: 7
 
   - package-ecosystem: github-actions
     directory: /
@@ -23,3 +46,5 @@ updates:
     groups:
       actions:
         update-types: [minor, patch]
+    cooldown:
+      default-days: 7
