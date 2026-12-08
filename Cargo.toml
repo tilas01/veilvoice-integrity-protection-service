@@ -39,7 +39,7 @@ all = { level = "warn", priority = -1 }
 # generation, so a review of one covers the other.
 chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
 sha2 = "0.10"
-getrandom = "0.2"
+getrandom = "0.4"
 zeroize = { version = "1", features = ["zeroize_derive"] }
 # Reading what `pw-dump` prints, to see which programs receive the screen.
 serde_json = "1"
