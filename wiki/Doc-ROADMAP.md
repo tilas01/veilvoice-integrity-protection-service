@@ -48,3 +48,6 @@ one; a new item takes the next free number.
 | 37 | Common Windows rootkit checks | planned | Plan to confirm with tilas01 before it is built |
 | 38 | Matching the most common rootkits by signature, from public documentation | planned | Plan to confirm with tilas01 before it is built |
 | 39 | The eye icon in the window: looks round and scans, blinks at random natural intervals, shuts when the service is off and opens when it is back | planned | Still when logo animation is switched off in the settings |
+| 40 | Memory protection while VeilVoice runs, if you switch it on: VeilVoice registers with IPS at unlock, and IPS checks that no other program opens its memory and that the code it has loaded still matches the signed release | planned | Uses each system's own way of checking. Builds on 32, and says plainly what it cannot see, such as a reader with kernel rights |
+| 41 | Locked memory, confirmed: VeilVoice reports how much of its sensitive memory the system really kept out of the swap file, and IPS alerts if locking was refused or later dropped | planned | |
+| 42 | Alerts that stay until you unlock, each with its full details in the log | planned | |
