@@ -25,14 +25,18 @@ use std::path::Path;
 #[cfg(unix)]
 const MODE: u32 = 0o600;
 
+#[cfg(unix)]
 fn options() -> OpenOptions {
+    use std::os::unix::fs::OpenOptionsExt;
     let mut options = OpenOptions::new();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(MODE);
-    }
+    options.mode(MODE);
     options
+}
+
+/// On Windows the folder's access list does the work, so these are plain.
+#[cfg(not(unix))]
+fn options() -> OpenOptions {
+    OpenOptions::new()
 }
 
 /// Make sure a file that already existed carries the same permissions as a
