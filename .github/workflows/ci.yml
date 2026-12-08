@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Build, lint and test on the three systems VeilVoice IPS runs on, then prove
+# the release build is reproducible by building it twice and comparing.
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Nothing here writes to the repository.
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  test:
+    name: test / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Lints
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --locked
+
+  rules:
+    name: project rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      # Every .rs file forbids unsafe code itself, as well as the package.
+      - name: Every file forbids unsafe code
+        run: python3 tools/check_rules.py
+      # The website moved to veilvoice.dev; nothing may still point at the
+      # old GitHub Pages address. The same file runs in all three repositories.
+      - name: No old website address
+        run: |
+          python3 tools/audit/old_address.py --self-test
+          python3 tools/audit/old_address.py
+
+  deny:
+    name: licences and advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2
+
+  reproducible:
+    name: reproducible release build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Two builds in two directories, with the path and the time taken out of
+      # the binary, must give the same bytes.
+      - name: Build twice and compare
+        env:
+          SOURCE_DATE_EPOCH: '0'
+        run: |
+          set -eu
+          for n in 1 2; do
+            rm -rf "/tmp/build$n"
+            cp -r . "/tmp/build$n"
+            (cd "/tmp/build$n" && RUSTFLAGS="--remap-path-prefix=/tmp/build$n=/build" \
+              cargo build --release --locked --target-dir "/tmp/target$n")
+          done
+          a=$(sha256sum /tmp/target1/release/veilvoice-ips | cut -d' ' -f1)
+          b=$(sha256sum /tmp/target2/release/veilvoice-ips | cut -d' ' -f1)
+          echo "first:  $a"
+          echo "second: $b"
+          test "$a" = "$b"

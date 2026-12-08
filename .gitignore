@@ -1,0 +1,18 @@
+# Build output.
+/target
+**/*.rs.bk
+
+# Never commit key material. The signing key lives only in the repository's
+# secrets and in the gitignored folder on the machine that signs.
+/gpg_secrets/
+*.key
+*.gpg
+*.pgp
+
+# Files that only matter to the tools on one machine.
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp

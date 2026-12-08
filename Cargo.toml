@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# VeilVoice IPS: the optional integrity protection service for VeilVoice.
+#
+# One package, built as a library and a program. The library (`src/lib.rs`)
+# holds everything that decides anything: measuring folders, the encrypted
+# log, who touched a file and the confirmation codes. The program
+# (`src/main.rs`) is the command line and, later, the service entry point, so
+# the service, its window and its command line share one answer.
+
+[package]
+name = "veilvoice-ips"
+description = "VeilVoice IPS: the optional integrity protection service for VeilVoice"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/tilas01/veilvoice-integrity-protection-service"
+homepage = "https://veilvoice.dev/"
+authors = ["tilas01"]
+rust-version = "1.96"
+publish = false
+
+[lib]
+name = "veilvoice_ips"
+path = "src/lib.rs"
+
+[[bin]]
+name = "veilvoice-ips"
+path = "src/main.rs"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[dependencies]
+# The same AEAD, hash and random source VeilVoice itself uses, at the same
+# generation, so a review of one covers the other.
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+sha2 = "0.10"
+getrandom = "0.2"
+zeroize = { version = "1", features = ["zeroize_derive"] }
+# Reading what `pw-dump` prints, to see which programs receive the screen.
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+# The same release profile as VeilVoice: one codegen unit and no incremental
+# state, which reproducible builds need, and panics abort so a failure can
+# never unwind past a secret.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
+incremental = false
