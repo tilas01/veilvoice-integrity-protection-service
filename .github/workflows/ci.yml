@@ -60,6 +60,10 @@ jobs:
         run: |
           python3 tools/audit/old_address.py --self-test
           python3 tools/audit/old_address.py
+      - name: The wiki matches the documents
+        run: |
+          python3 tools/docs/wiki.py --self-test
+          python3 tools/docs/wiki.py --check
 
   deny:
     name: licences and advisories

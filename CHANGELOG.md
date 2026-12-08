@@ -38,6 +38,9 @@ the heading for what kind of change it is.
   animated: it looks round, sweeps the floor with a red beam and blinks now
   and then. The banner is 1280 by 640 for GitHub, also at double size and as
   SVG.
+- **A wiki made from these documents.** Every page of the GitHub wiki is
+  one document here with its links rewritten for the wiki, written by
+  `tools/docs/wiki.py`, and CI fails if the two ever disagree.
 
 ### Security
 
