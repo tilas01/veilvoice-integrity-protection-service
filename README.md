@@ -1,10 +1,13 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 
+<div align="center">
+  <a href="https://veilvoice.dev/ips"><img src="https://github.com/tilas01/veilvoice-integrity-protection-service/raw/main/assets/icon-animated.gif" width="128" height="128" alt="VeilVoice IPS icon"></a>
+  <h1>VeilVoice IPS</h1>
+  <p><strong>The optional integrity protection service for VeilVoice.</strong></p>
+  <p><a href="https://veilvoice.dev/ips">veilvoice.dev/ips</a></p>
+</div>
+
 [![VeilVoice IPS: the integrity protection service](assets/banner.gif)](https://veilvoice.dev/)
-
-# VeilVoice IPS
-
-**The optional integrity protection service for VeilVoice.**
 
 VeilVoice IPS watches VeilVoice's own files, puts back anything changed
 without your passphrase, and tells you at the next unlock. It is written in
