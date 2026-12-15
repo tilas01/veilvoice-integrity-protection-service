@@ -60,7 +60,7 @@ which parts work today.
 - **Stays running.** The operating system restarts it, and a second watchdog
   service restarts it too. Both name themselves as VeilVoice IPS.
 
-The full design is in [`docs/DESIGN.md`](Doc-DESIGN).
+The full design is in [`docs/DESIGN.md`](Doc-DESIGN.md).
 
 ## What it cannot do
 
@@ -92,7 +92,7 @@ Linux, the confirmation codes the uninstall asks for, and the Linux checks for
 programs holding the keyboard or pointer open. The service, the tray icon and
 its window are next, Linux first, then Windows, then macOS. Malware and
 rootkit checks, and the check that only real VeilVoice programs may talk to
-it, are planned. [`ROADMAP.md`](Doc-ROADMAP) has the order and says what is
+it, are planned. [`ROADMAP.md`](Doc-ROADMAP.md) has the order and says what is
 done.
 
 ## Building it
@@ -121,7 +121,7 @@ VeilVoice IPS is signed with the same GPG key as VeilVoice,
 `8101FB3BB28D02FB239E0CDF9CC1C7E7A9B5833A`. A copy of the public key is in
 [`shared-assets/veilvoice-signing-key.asc`](https://github.com/tilas01/veilvoice-integrity-protection-service/blob/main/shared-assets/veilvoice-signing-key.asc),
 the same file VeilVoice publishes. Every commit and tag here is signed with
-it too. [`SECURITY.md`](Doc-SECURITY) has the two commands that check a
+it too. [`SECURITY.md`](Doc-SECURITY.md) has the two commands that check a
 download.
 
 ## Part of VeilVoice
@@ -139,12 +139,12 @@ its own.
   documentation for all three.
 
 Questions go to maintainer@veilvoice.dev. Security problems go through
-[`SECURITY.md`](Doc-SECURITY) instead.
+[`SECURITY.md`](Doc-SECURITY.md) instead.
 
 ## Legal notice
 
 By installing, running or keeping VeilVoice IPS installed you agree to its
-[legal notice](Doc-LEGAL). In short: it comes with no warranty, it runs with
+[legal notice](Doc-LEGAL.md). In short: it comes with no warranty, it runs with
 administrator rights, it cannot stop an administrator, and it cannot be
 uninstalled without both of your passphrases. The same notice is shown before
 it installs, and has to be accepted there.

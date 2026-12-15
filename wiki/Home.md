@@ -9,12 +9,12 @@ This wiki is generated from the repository. Every page here has a source file th
 
 ## Pages
 
-- **[What VeilVoice IPS is](Doc-README)** · The whole service on one page: what it watches, what it does about a change, and where it stands
-- **[How it is designed](Doc-DESIGN)** · Every decision and the reason for it, from the sealed history to talking only to VeilVoice
-- **[Roadmap](Doc-ROADMAP)** · What is built, what is next, and the plans still to be confirmed
-- **[Changelog](Doc-CHANGELOG)** · What changed, release by release
-- **[Security](Doc-SECURITY)** · Reporting a flaw privately, what counts as one, and checking a release
-- **[Contributing](Doc-CONTRIBUTING)** · The rules every change here follows
-- **[Legal notice](Doc-LEGAL)** · The licence, the warranty that is not given, and who to contact
+- **[What VeilVoice IPS is](Doc-README.md)** · The whole service on one page: what it watches, what it does about a change, and where it stands
+- **[How it is designed](Doc-DESIGN.md)** · Every decision and the reason for it, from the sealed history to talking only to VeilVoice
+- **[Roadmap](Doc-ROADMAP.md)** · What is built, what is next, and the plans still to be confirmed
+- **[Changelog](Doc-CHANGELOG.md)** · What changed, release by release
+- **[Security](Doc-SECURITY.md)** · Reporting a flaw privately, what counts as one, and checking a release
+- **[Contributing](Doc-CONTRIBUTING.md)** · The rules every change here follows
+- **[Legal notice](Doc-LEGAL.md)** · The licence, the warranty that is not given, and who to contact
 
 The website is at [veilvoice.dev/ips](https://veilvoice.dev/ips).

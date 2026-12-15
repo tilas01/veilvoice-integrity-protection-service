@@ -5,7 +5,7 @@
 
 How VeilVoice IPS works, and how VeilVoice works with it. Decisions are
 marked as decided; most were taken on 17 November 2026, and the later ones say
-when. [`ROADMAP.md`](Doc-ROADMAP) says what is built so far.
+when. [`ROADMAP.md`](Doc-ROADMAP.md) says what is built so far.
 
 ## Names
 

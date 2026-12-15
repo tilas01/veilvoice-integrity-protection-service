@@ -35,6 +35,8 @@ STEPS = [
     ("no old website address", [sys.executable, "tools/audit/old_address.py"]),
     ("the wiki reader (self-test)", [sys.executable, "tools/docs/wiki.py", "--self-test"]),
     ("the wiki matches the documents", [sys.executable, "tools/docs/wiki.py", "--check"]),
+    ("the link reader (self-test)", [sys.executable, "tools/audit/md_links.py", "--self-test"]),
+    ("every link between the Markdown files leads somewhere", [sys.executable, "tools/audit/md_links.py"]),
     ("the ci.yml reader (self-test)", [sys.executable, "tools/precheck.py", "--self-test"]),
     ("this list matches ci.yml", [sys.executable, "tools/precheck.py", "--drift"]),
     ("licences and advisories", ["cargo", "deny", "check"]),
