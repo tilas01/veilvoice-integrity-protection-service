@@ -25,6 +25,7 @@ pub mod log;
 mod private;
 pub mod quarantine;
 pub mod screen;
+pub mod settings;
 pub mod status;
 pub mod tree;
 

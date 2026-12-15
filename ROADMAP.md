@@ -21,7 +21,7 @@ one; a new item takes the next free number.
 | 11 | Watchdog service, restarting the service and restarted by it | next | Names itself as VeilVoice IPS |
 | 12 | Tray icon, locked until VeilVoice is unlocked and the OS admin prompt is accepted | planned | `ksni` on Linux, `tray-icon` on Windows |
 | 13 | VeilVoice IPS window with every setting VeilVoice shows | planned | Same settings from its command line |
-| 14 | Tokyo Night as the default theme in dark and light, with the font, font size and setup changeable | planned | Same choices in the window and the command line |
+| 14 | Dusk as the default theme, with every VeilVoice theme, the font, font size and setup changeable | planned | Same choices in the window and the command line |
 | 15 | Live monitor of what IPS sees, like `tail -f`, in the window and as `veilvoice-ips watch` | planned | Shown only after unlock |
 | 16 | Windows service, ETW, the broker over a named pipe, held files | planned | Safe-API crates only |
 | 17 | Report at unlock: task list, before and after, who did it, remediation report | planned | Shown by VeilVoice |

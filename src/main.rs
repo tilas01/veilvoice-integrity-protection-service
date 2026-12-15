@@ -16,7 +16,7 @@
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use veilvoice_ips::{code, lineage, status, tree};
+use veilvoice_ips::{code, lineage, settings::Settings, status, tree};
 
 /// VeilVoice IPS: the optional integrity protection service for VeilVoice.
 #[derive(Parser)]
@@ -48,24 +48,6 @@ enum Command {
     },
 }
 
-/// The settings as they stand, as a label and a value each.
-///
-/// The service is not built yet, so these are the defaults it will start
-/// with, and the status says it is neither installed nor running rather than
-/// guessing.
-fn settings() -> Vec<(String, String)> {
-    [
-        ("History kept for", "90 days"),
-        ("Watch for keyboard and pointer recording", "on"),
-        ("Stop and quarantine automatically", "off"),
-        ("Check for updates", "on"),
-        ("Show in the tray", "on"),
-    ]
-    .into_iter()
-    .map(|(label, value)| (label.to_string(), value.to_string()))
-    .collect()
-}
-
 fn main() -> ExitCode {
     match run(Cli::parse().command) {
         Ok(()) => ExitCode::SUCCESS,
@@ -94,7 +76,7 @@ fn run(command: Command) -> Result<(), veilvoice_ips::Error> {
                 installed: false,
                 running: false,
                 version: env!("CARGO_PKG_VERSION").to_string(),
-                settings: settings(),
+                settings: Settings::default().labels(),
             };
             if plain {
                 print!("{}", now.to_plain());
