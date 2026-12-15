@@ -64,6 +64,12 @@ jobs:
         run: |
           python3 tools/docs/wiki.py --self-test
           python3 tools/docs/wiki.py --check
+      # tools/precheck.py runs these steps before a push; it must not fall
+      # behind this file.
+      - name: The local check runs every step CI runs
+        run: |
+          python3 tools/precheck.py --self-test
+          python3 tools/precheck.py --drift
 
   deny:
     name: licences and advisories

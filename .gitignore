@@ -16,3 +16,6 @@ desktop.ini
 .idea/
 .vscode/
 *.swp
+
+# Python bytecode from running the tools locally.
+__pycache__/

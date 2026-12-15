@@ -107,6 +107,10 @@ The compiler version is pinned in `rust-toolchain.toml`, which `rustup`
 follows on its own. CI builds the release binary twice in two folders and
 fails if the two differ.
 
+Before I push, `python3 tools/precheck.py` runs every other CI step here, in
+the same order, and exits non-zero if any of them failed. CI fails if the
+test or rules job gains a step the script does not run.
+
 ## Verifying a release
 
 There is no IPS release yet. These are the steps for the first one and every
