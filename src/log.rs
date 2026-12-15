@@ -31,7 +31,6 @@
 use crate::Error;
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
-use std::io::Write;
 use std::path::Path;
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
@@ -182,11 +181,23 @@ fn seal(key: &Key, index: u64, entry: &Entry) -> Result<Vec<u8>, Error> {
 /// Every entry in the log at `path`, oldest first. A log that is not there
 /// is empty. A record that will not open is an error, never skipped.
 pub fn read(path: &Path, key: &Key) -> Result<Vec<Entry>, Error> {
-    let bytes = match std::fs::read(path) {
-        Ok(b) => b,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(e.into()),
-    };
+    match raw(path)? {
+        Some(bytes) => entries(&bytes, key),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// The log's bytes as they are on the disk, or `None` if there is no log.
+fn raw(path: &Path) -> Result<Option<Vec<u8>>, Error> {
+    match std::fs::read(path) {
+        Ok(b) => Ok(Some(b)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// Open every record in `bytes`, oldest first.
+fn entries(bytes: &[u8], key: &Key) -> Result<Vec<Entry>, Error> {
     let mut rest = bytes
         .strip_prefix(MAGIC)
         .ok_or_else(|| Error::Malformed("not a VeilVoice IPS log".into()))?;
@@ -225,18 +236,17 @@ pub fn read(path: &Path, key: &Key) -> Result<Vec<Entry>, Error> {
 
 /// Add `entry` to the end of the log at `path`, starting the log if there is
 /// none.
+///
+/// The new log is written beside the old one and renamed over it, so a crash
+/// part of the way through leaves the old log whole rather than a log with a
+/// record cut short, which nothing could read or add to again.
 pub fn append(path: &Path, key: &Key, entry: &Entry) -> Result<(), Error> {
     // The position is the count of what is there, so the existing log is read
     // first. That also refuses to add to a log that has been tampered with.
-    let index = read(path, key)?.len() as u64;
-    let record = seal(key, index, entry)?;
-    let fresh = !path.exists();
-    let mut file = crate::private::append(path)?;
-    if fresh {
-        file.write_all(MAGIC)?;
-    }
-    file.write_all(&record)?;
-    file.sync_all()?;
+    let mut out = raw(path)?.unwrap_or_else(|| MAGIC.to_vec());
+    let index = entries(&out, key)?.len() as u64;
+    out.extend_from_slice(&seal(key, index, entry)?);
+    crate::private::replace(path, &out)?;
     Ok(())
 }
 
@@ -275,16 +285,14 @@ pub fn clear(path: &Path, key: &Key, now: u64) -> Result<usize, Error> {
     Ok(removed)
 }
 
-/// Write `entries` as the whole log, through a file beside it and a rename,
-/// so a crash leaves either the old log or the new one.
+/// Write `entries` as the whole log, through a new file and a rename, so a
+/// crash leaves either the old log or the new one.
 fn rewrite(path: &Path, key: &Key, entries: &[&Entry]) -> Result<(), Error> {
     let mut out = MAGIC.to_vec();
     for (index, entry) in entries.iter().enumerate() {
         out.extend_from_slice(&seal(key, index as u64, entry)?);
     }
-    let temp = path.with_extension("rewrite");
-    crate::private::write(&temp, &out)?;
-    std::fs::rename(&temp, path)?;
+    crate::private::replace(path, &out)?;
     Ok(())
 }
 
@@ -402,5 +410,57 @@ mod tests {
         ] {
             assert_eq!(Kind::parse(kind.word()), Some(kind));
         }
+    }
+
+    /// A crash while adding leaves the log readable: the half-written copy
+    /// is beside the log, never in its place, and the next entry goes in.
+    #[test]
+    fn an_interrupted_append_leaves_the_log_whole() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("log");
+        let key = Key::generate().unwrap();
+        append(&path, &key, &entry(1, "first")).unwrap();
+        // What a crash part of the way through the next append leaves.
+        std::fs::write(dir.path().join(".log.0123456789abcdef.part"), b"VVIPS").unwrap();
+        assert_eq!(read(&path, &key).unwrap().len(), 1);
+        append(&path, &key, &entry(2, "second")).unwrap();
+        let texts: Vec<String> = read(&path, &key)
+            .unwrap()
+            .into_iter()
+            .map(|e| e.text)
+            .collect();
+        assert_eq!(texts, ["first", "second"]);
+    }
+
+    /// A link left where the log used to write its working copy neither
+    /// stops an append nor sends it elsewhere: the working copy has a fresh
+    /// name each time, and only a file that was not there before is opened.
+    #[cfg(unix)]
+    #[test]
+    fn a_planted_link_does_not_redirect_an_append() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("log");
+        let key = Key::generate().unwrap();
+        let outside = dir.path().join("outside");
+        std::fs::write(&outside, b"untouched").unwrap();
+        std::os::unix::fs::symlink(&outside, path.with_extension("append")).unwrap();
+        append(&path, &key, &entry(1, "first")).unwrap();
+        assert_eq!(std::fs::read(&outside).unwrap(), b"untouched");
+        assert_eq!(read(&path, &key).unwrap(), vec![entry(1, "first")]);
+    }
+
+    /// Adding to the log never writes the live file in place: a second name
+    /// for the log taken before an append still reads as the old log.
+    #[test]
+    fn an_append_never_writes_the_live_log_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("log");
+        let key = Key::generate().unwrap();
+        append(&path, &key, &entry(1, "first")).unwrap();
+        let snapshot = dir.path().join("snapshot");
+        std::fs::hard_link(&path, &snapshot).unwrap();
+        append(&path, &key, &entry(2, "second")).unwrap();
+        assert_eq!(read(&snapshot, &key).unwrap(), vec![entry(1, "first")]);
+        assert_eq!(read(&path, &key).unwrap().len(), 2);
     }
 }

@@ -34,10 +34,10 @@ round them that goes unnoticed is a flaw.
 
 ## Verifying a release
 
-Every release is signed with the VeilVoice key,
-`8101FB3BB28D02FB239E0CDF9CC1C7E7A9B5833A` (a copy is in
-`shared-assets/veilvoice-signing-key.asc`), and lists the SHA-256 of every
-file. Check both before installing:
+There is no IPS release yet. Every release, from the first, will be signed
+with the VeilVoice key, `8101FB3BB28D02FB239E0CDF9CC1C7E7A9B5833A` (a copy is
+in `shared-assets/veilvoice-signing-key.asc`), and will list the SHA-256 of
+every file. Check both before installing:
 
 ```sh
 gpg --verify SHA256SUMS.asc SHA256SUMS

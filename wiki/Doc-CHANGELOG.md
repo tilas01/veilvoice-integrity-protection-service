@@ -50,3 +50,14 @@ the heading for what kind of change it is.
 - CI builds the release twice and fails if the two binaries differ.
 - CI fails if any file still points at the website's old GitHub Pages
   address. Links use https://veilvoice.dev/.
+- The log and quarantine files are always written as whole new files and
+  renamed into place, so a crash leaves the old file or the new one. On Unix
+  the folder is flushed after, so a power cut does too. A link where one of
+  them belongs is replaced, never written through.
+- Quarantine reads a file through one handle, opened on the file it looked
+  at, so a link swapped in meanwhile is never read. Before removing the
+  original it reads it the same way and looks once more just before, so a
+  file swapped in while it was checked is left alone unless the swap lands in
+  that last moment.
+- A setting's number and a quarantine identifier each have one spelling, and
+  a message quoting a setting escapes anything that could drive the terminal.

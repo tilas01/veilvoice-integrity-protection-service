@@ -33,6 +33,9 @@ confirm twice. Neither is in a VeilVoice release yet.
 
 ## What it does
 
+This is what I am building it to do. [Where it stands](#where-it-stands) says
+which parts work today.
+
 - **Watches** every file VeilVoice keeps, one SHA-256 per file and one hash
   per folder, so a file that is changed, removed, added or renamed is caught.
 - **Knows what VeilVoice changed.** VeilVoice signs a list of its own files
@@ -106,6 +109,9 @@ follows on its own. CI builds the release binary twice in two folders and
 fails if the two differ.
 
 ## Verifying a release
+
+There is no IPS release yet. These are the steps for the first one and every
+one after it.
 
 VeilVoice IPS is signed with the same GPG key as VeilVoice,
 `8101FB3BB28D02FB239E0CDF9CC1C7E7A9B5833A`. A copy of the public key is in

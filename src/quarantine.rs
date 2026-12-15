@@ -97,12 +97,30 @@ pub struct Isolated {
     pub original_removed: bool,
 }
 
+/// Whether two descriptions are of the same file on the disk.
+#[cfg(unix)]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    a.dev() == b.dev() && a.ino() == b.ino()
+}
+
+/// Windows gives no file number through the standard library without unsafe
+/// code, so there the size and the change time have to agree instead.
+#[cfg(not(unix))]
+fn same_file(a: &std::fs::Metadata, b: &std::fs::Metadata) -> bool {
+    a.len() == b.len() && a.modified().ok() == b.modified().ok()
+}
+
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Read lower-case hex, the only form [`hex`] writes. Anything else, a sign
+/// or upper case included, is refused, so one item has exactly one name.
 fn unhex(text: &str) -> Option<Vec<u8>> {
-    if !text.len().is_multiple_of(2) {
+    if !text.len().is_multiple_of(2)
+        || !text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
         return None;
     }
     (0..text.len())
@@ -180,18 +198,7 @@ pub fn isolate(
     reason: &str,
     now: u64,
 ) -> Result<Isolated, Error> {
-    let meta = std::fs::symlink_metadata(path)?;
-    if !meta.is_file() {
-        return Err(Error::Malformed(
-            "only an ordinary file can be quarantined".into(),
-        ));
-    }
-    if meta.len() > LARGEST {
-        return Err(Error::Malformed(
-            "the file is larger than quarantine takes".into(),
-        ));
-    }
-    let bytes = std::fs::read(path)?;
+    let (meta, bytes) = read_whole(path)?;
     let digest = hex(&Sha256::digest(&bytes));
     let shown = path.to_string_lossy().into_owned();
     let exact = path.to_str().is_some();
@@ -227,9 +234,7 @@ pub fn isolate(
     std::fs::create_dir_all(dir)?;
     let id = hex(&id);
     let target = path_of(dir, &id);
-    let temp = dir.join(format!("{id}.part"));
-    crate::private::write(&temp, &out)?;
-    std::fs::rename(&temp, &target)?;
+    crate::private::replace(&target, &out)?;
 
     // Read back and opened before the original goes: a copy that does not
     // open is not a copy.
@@ -249,14 +254,93 @@ pub fn isolate(
 /// Remove the original of `item` at `path`, once the program holding it has
 /// stopped. Refuses if what is there now is not what was quarantined.
 pub fn remove_original(path: &Path, item: &Item) -> Result<(), Error> {
-    let now = std::fs::read(path)?;
+    let (meta, now) = read_whole(path)?;
     if hex(&Sha256::digest(&now)) != item.digest {
         return Err(Error::Malformed(
             "the file there now is not the one that was quarantined".into(),
         ));
     }
+    // Looked at once more just before it goes, so a file swapped in while it
+    // was being read is not removed. Removing goes by name, so this narrows
+    // the gap rather than closing it; removing a link never touches what it
+    // points at.
+    let again = std::fs::symlink_metadata(path)?;
+    if !again.is_file() || !same_file(&meta, &again) {
+        return Err(Error::Malformed(
+            "the file changed while it was being checked".into(),
+        ));
+    }
     std::fs::remove_file(path)?;
     Ok(())
+}
+
+/// Read the whole of the ordinary file at `path`, with what was checked about
+/// it. The file is opened once and only that handle is read, after checking
+/// it is the file that was looked at, so a link or another file swapped in
+/// after the check is never read.
+fn read_whole(path: &Path) -> Result<(std::fs::Metadata, Vec<u8>), Error> {
+    let meta = std::fs::symlink_metadata(path)?;
+    if !meta.is_file() {
+        return Err(Error::Malformed(
+            "only an ordinary file can be quarantined".into(),
+        ));
+    }
+    let mut file = open_here(path)?;
+    let opened = file.metadata()?;
+    if !opened.is_file() || is_reparse(&opened) || !same_file(&meta, &opened) {
+        return Err(Error::Malformed(
+            "the file changed while it was being read".into(),
+        ));
+    }
+    let too_large = || Error::Malformed("the file is larger than quarantine takes".into());
+    if opened.len() > LARGEST {
+        return Err(too_large());
+    }
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(&mut file, LARGEST + 1), &mut bytes)?;
+    if bytes.len() as u64 > LARGEST {
+        return Err(too_large());
+    }
+    Ok((meta, bytes))
+}
+
+/// Open `path` itself for reading. On Windows a link or other reparse point
+/// is opened as itself rather than followed, so it fails the ordinary-file
+/// check after. On Unix the check against what was looked at does that job.
+///
+/// A named pipe swapped in between the look and the open would make the open
+/// wait; opening without waiting needs the platform's own flag values, so
+/// that is left until the service runs where others can write.
+#[cfg(windows)]
+fn open_here(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    /// FILE_FLAG_OPEN_REPARSE_POINT
+    const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(OPEN_REPARSE_POINT)
+        .open(path)
+}
+
+/// Whether Windows marks the file as a reparse point. A placeholder that a
+/// sync or deduplication service stands in for the real file is one, and
+/// reading it would read the stand-in, so it is refused like a link.
+#[cfg(windows)]
+fn is_reparse(meta: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    /// FILE_ATTRIBUTE_REPARSE_POINT
+    const REPARSE_POINT: u32 = 0x400;
+    meta.file_attributes() & REPARSE_POINT != 0
+}
+
+#[cfg(not(windows))]
+fn is_reparse(_: &std::fs::Metadata) -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+fn open_here(path: &Path) -> std::io::Result<std::fs::File> {
+    std::fs::File::open(path)
 }
 
 /// Open item `id`: its description and its bytes.
@@ -495,5 +579,94 @@ mod tests {
         let dir = home.path().join("quarantine");
         let key = Key::generate().unwrap();
         assert!(isolate(&dir, &key, home.path(), "why", 1).is_err());
+        #[cfg(unix)]
+        {
+            let link = home.path().join("link");
+            std::os::unix::fs::symlink(program(home.path()), &link).unwrap();
+            assert!(isolate(&dir, &key, &link, "why", 1).is_err());
+            assert!(list(&dir, &key).unwrap().is_empty());
+        }
+    }
+
+    /// Removing the original never follows a link: a link put where the
+    /// original was, pointing at a copy with the same bytes, is refused and
+    /// both are left alone.
+    #[cfg(unix)]
+    #[test]
+    fn removing_the_original_refuses_a_link() {
+        let home = tempfile::tempdir().unwrap();
+        let dir = home.path().join("quarantine");
+        let key = Key::generate().unwrap();
+        let path = program(home.path());
+        let copy = home.path().join("copy");
+        std::fs::copy(&path, &copy).unwrap();
+        let item = isolate(&dir, &key, &path, "why", 1).unwrap().item;
+        assert!(!path.exists());
+        std::os::unix::fs::symlink(&copy, &path).unwrap();
+        assert!(remove_original(&path, &item).is_err());
+        assert!(std::fs::symlink_metadata(&path).is_ok());
+        assert!(copy.exists());
+    }
+
+    /// The same file is the same file, and two files that differ in size are
+    /// not, on every system.
+    #[test]
+    fn the_same_file_is_recognised() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("a");
+        let b = dir.path().join("b");
+        std::fs::write(&a, b"one").unwrap();
+        std::fs::write(&b, b"three").unwrap();
+        let meta = |p: &Path| std::fs::symlink_metadata(p).unwrap();
+        assert!(same_file(&meta(&a), &meta(&a)));
+        assert!(!same_file(&meta(&a), &meta(&b)));
+    }
+
+    /// Sealing leaves only the item in quarantine, with nothing half made
+    /// beside it.
+    #[test]
+    fn isolating_leaves_only_the_item() {
+        let home = tempfile::tempdir().unwrap();
+        let dir = home.path().join("quarantine");
+        let key = Key::generate().unwrap();
+        let id = isolate(&dir, &key, &program(home.path()), "why", 1)
+            .unwrap()
+            .item
+            .id;
+        let names: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(
+            names,
+            [std::ffi::OsString::from(format!("{id}.{EXTENSION}"))]
+        );
+    }
+
+    /// An item has exactly one name: a sign, upper case or any other
+    /// spelling of the same bytes is refused.
+    #[test]
+    fn identifiers_are_read_one_way_only() {
+        assert_eq!(unhex("0fa1"), Some(vec![0x0f, 0xa1]));
+        assert_eq!(unhex("+fa1"), None);
+        assert_eq!(unhex("0FA1"), None);
+        assert_eq!(unhex("0fa"), None);
+        assert_eq!(unhex("0g"), None);
+    }
+
+    /// A file larger than quarantine takes is refused before anything is
+    /// sealed, and is left where it was.
+    #[test]
+    fn a_file_too_large_is_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("big");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(LARGEST + 1).unwrap();
+        drop(file);
+        let key = Key::generate().unwrap();
+        let store = dir.path().join("quarantine");
+        assert!(isolate(&store, &key, &path, "test", 0).is_err());
+        assert!(path.exists());
+        assert!(list(&store, &key).unwrap().is_empty());
     }
 }

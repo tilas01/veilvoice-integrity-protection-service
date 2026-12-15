@@ -55,8 +55,10 @@ pub fn generate() -> Result<String, Error> {
     Ok(out)
 }
 
-/// Whether `typed` is `code`, compared without stopping at the first
-/// difference, and with spaces either side ignored.
+/// Whether `typed` is `code`, with spaces either side ignored. Two of the
+/// same length are compared without stopping at the first difference; a
+/// different length is refused at once, which gives nothing away because the
+/// code's length is shown on screen with it.
 pub fn matches(code: &str, typed: &str) -> bool {
     let (a, b) = (code.as_bytes(), typed.trim().as_bytes());
     if a.len() != b.len() {
