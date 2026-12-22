@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# osv-scanner policy: the advisories this project has already weighed.
+#
+# osv-scanner reads `Cargo.lock` against the OSV database, which carries every
+# RustSec advisory under the same identifier, and the OpenSSF Scorecard does the
+# same for its Vulnerabilities check. Neither reads `deny.toml`, so an advisory
+# ignored there has to be ignored here too, with its identifier and a one-line
+# reason, or the osv job in ci.yml fails on it. The same layout as VeilVoice's
+# file. There are none yet: `deny.toml` ignores nothing.
+#
+# [[IgnoredVulns]]
+# id = "RUSTSEC-YYYY-NNNN"
+# reason = "the crate: why it does not apply here. See deny.toml."

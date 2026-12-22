@@ -114,3 +114,48 @@ jobs:
           echo "first:  $a"
           echo "second: $b"
           test "$a" = "$b"
+
+  # cargo-deny reads the RustSec database. osv-scanner checks Cargo.lock
+  # against OSV, which adds the advisories GitHub and other sources publish.
+  # Google's reusable workflow, pinned to its v2.7.1 commit. It uploads its
+  # findings to the Security tab, so this one job may write security events;
+  # osv-scanner.toml holds any advisory deny.toml has weighed and ignored.
+  osv:
+    name: known vulnerabilities (OSV)
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    # Its default scan reads the whole checkout, where Cargo.lock is the only
+    # lockfile.
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    # A pull request from a fork gets a read-only token, so the upload to the
+    # Security tab would fail and block it. Those runs still scan and still
+    # fail on a finding; only pushes and manual runs upload.
+    with:
+      upload-sarif: ${{ github.event_name != 'pull_request' }}
+
+  # The one check from this workflow that branch protection needs (CodeQL and
+  # Scorecard are workflows of their own). It waits for every other job and
+  # fails if any of them failed, was cancelled or was skipped, so a job added
+  # here or renamed cannot drop out of the required checks unnoticed.
+  # tools/precheck.py --drift fails if a job is missing from its list.
+  ci-passed:
+    name: ci passed
+    if: always()
+    needs: [test, rules, deny, reproducible, osv]
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every other job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != success ]; then
+              echo "a job ended as $result"
+              exit 1
+            fi
+          done

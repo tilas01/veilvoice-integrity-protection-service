@@ -5,11 +5,13 @@
 Every step of the ci workflow that can run on one machine, in the same order,
 stopping at nothing: each step's result is printed, and the exit code is 1 if
 any of them failed. cargo deny runs only if it is installed, and says so if it
-is not. The reproducible build is left to CI, because it builds twice.
+is not. The reproducible build is left to CI, because it builds twice, and so
+is the OSV scan, because it asks an online database.
 
     python3 tools/precheck.py           # every step
     python3 tools/precheck.py --list    # the steps, without running them
-    python3 tools/precheck.py --drift   # fail if ci.yml runs a step not here
+    python3 tools/precheck.py --drift   # fail if ci.yml runs a step not here,
+                                        # or its ci-passed gate misses a job
     python3 tools/precheck.py --self-test   # check the ci.yml reader itself
 
 To run it before every push, as a git hook:
@@ -50,7 +52,7 @@ def available(command: list) -> bool:
     return shutil.which("cargo-deny") is not None
 
 
-JOBS = ("test", "rules")  # deny is the last step here; reproducible stays in CI
+JOBS = ("test", "rules")  # deny is the last step here; reproducible and osv stay in CI
 WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 BLOCK_STYLES = ("|", "|-", "|+", ">", ">-", ">+")
 TIMEOUT = 1800  # seconds: a hung step fails instead of stopping the check
@@ -169,6 +171,75 @@ def self_test() -> list:
     ci_commands("jobs:\n  test:\n    steps:\n      - uses: x\n  rules:\n    steps:\n      - run: |\n          y\n", seen=seen)
     if missing_jobs(seen) != ["test"]:
         problems.append("a job with no command was counted, or a block was not")
+    gate = "jobs:\n  a:\n    steps: []\n  b:  # note\n    steps: []\n  ci-passed:\n    if: always()\n    needs: [a, b]\n"
+    if gate_problems(gate):
+        problems.append(f"a gate that waits for every job was faulted: {gate_problems(gate)}")
+    if gate_problems(gate.replace("[a, b]", "[a]")) != ["the ci-passed job does not wait for b"]:
+        problems.append("a job the gate does not wait for was not noticed")
+    if gate_problems(gate.replace("[a, b]", "[a, b, c]")) != ["the ci-passed job waits for c, which ci.yml does not have"]:
+        problems.append("a gate waiting for a job that is not there was not noticed")
+    if gate_problems(gate.replace("[a, b]", "\n      - a\n      - b")) != ["the ci-passed job's needs is not a list on one line"]:
+        problems.append("a needs list over several lines was read as waiting for nothing")
+    if gate_problems(gate.replace("    if: always()\n", "")) != ["the ci-passed job does not run when another job fails (if: always())"]:
+        problems.append("a gate that is skipped when a job fails was not noticed")
+    if gate_problems(gate.replace("  b:  # note\n", "  b:\n    continue-on-error: true\n")) != ["the b job uses continue-on-error, so it can fail and still pass the gate"]:
+        problems.append("a job that hides its own failure was not noticed")
+    if gate_problems(gate.replace("  b:  # note\n", "  c: {steps: []}\n  b:\n")) != ["a job this script cannot read: c: {steps: []}"]:
+        problems.append("a job written on one line was not noticed")
+    return problems
+
+
+GATE = "ci-passed"
+
+
+def gate_problems(text=None) -> list:
+    """What is wrong with the gate job, if anything.
+
+    Branch protection requires only the gate, so a job it does not wait for
+    could fail without stopping a merge, and a gate without `if: always()` is
+    skipped, not failed, when another job fails. GitHub counts a failure under
+    continue-on-error as a success, so nothing may use it. `needs` is read as
+    one list on one line, the way ci.yml writes it.
+    """
+    if text is None:
+        text = WORKFLOW.read_text(encoding="utf-8")
+    jobs, needs, always, hidden = [], None, False, []
+    section = job = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if indent == 0:
+            section, job = stripped.split(":", 1)[0], None
+            continue
+        key = key_of(stripped)
+        if section == "jobs" and indent == 2:
+            job = key[:-1] if key.endswith(":") else None
+            if job:
+                jobs.append(job)
+            else:
+                hidden.append(f"a job this script cannot read: {key}")
+            continue
+        if section == "jobs" and key.removeprefix("- ").startswith("continue-on-error:"):
+            hidden.append(f"the {job} job uses continue-on-error, so it can fail and still pass the gate")
+        if job == GATE and indent == 4:
+            if key.startswith("needs:"):
+                value = key[len("needs:"):].strip()
+                if not (value.startswith("[") and value.endswith("]")):
+                    return [f"the {GATE} job's needs is not a list on one line"]
+                needs = [name.strip() for name in value.strip("[]").split(",") if name.strip()]
+            elif key.replace(" ", "") in ("if:always()", "if:${{always()}}"):
+                always = True
+    if GATE not in jobs:
+        return [f"ci.yml has no {GATE} job"]
+    others = [name for name in jobs if name != GATE]
+    needs = needs or []
+    problems = hidden + [f"the {GATE} job does not wait for {name}" for name in others if name not in needs]
+    problems += [f"the {GATE} job waits for {name}, which ci.yml does not have"
+                 for name in needs if name not in others]
+    if not always:
+        problems.append(f"the {GATE} job does not run when another job fails (if: always())")
     return problems
 
 
@@ -185,6 +256,7 @@ def drift() -> list:
     seen = set()
     commands = ci_commands(seen=seen)
     problems = [f"no command read from the {job} job" for job in missing_jobs(seen)]
+    problems += gate_problems()
     return problems + [f"ci.yml runs this and tools/precheck.py does not: {c}"
                        for c in commands if c not in here]
 
@@ -195,7 +267,8 @@ def main(args: list) -> int:
         for problem in missing:
             print(problem)
         if not missing:
-            print("tools/precheck.py runs every step of the test and rules jobs")
+            print("tools/precheck.py runs every step of the test and rules jobs,")
+            print("and the ci-passed job waits for every other job")
         return 1 if missing else 0
     if args == ["--self-test"]:
         problems = self_test()

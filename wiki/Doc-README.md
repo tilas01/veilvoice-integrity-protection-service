@@ -108,9 +108,11 @@ The compiler version is pinned in `rust-toolchain.toml`, which `rustup`
 follows on its own. CI builds the release binary twice in two folders and
 fails if the two differ.
 
-Before I push, `python3 tools/precheck.py` runs every other CI step here, in
-the same order, and exits non-zero if any of them failed. CI fails if the
-test or rules job gains a step the script does not run.
+Before I push, `python3 tools/precheck.py` runs the CI steps here in the same
+order, and exits non-zero if any of them failed. It leaves two to CI: the
+double build above, and the scan of `Cargo.lock` against the OSV vulnerability
+database. CI fails if the test or rules job gains a step the script does not
+run, or if its last job, `ci passed`, stops waiting for any of the others.
 
 ## Verifying a release
 

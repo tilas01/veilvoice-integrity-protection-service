@@ -7,6 +7,8 @@
 all-features = false
 
 [advisories]
+# An advisory ignored here is ignored in osv-scanner.toml too, with its reason,
+# or the osv job in ci.yml still fails on it.
 ignore = []
 
 [licenses]

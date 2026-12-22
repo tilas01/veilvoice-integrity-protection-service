@@ -47,6 +47,9 @@ the heading for what kind of change it is.
 - Every Rust file forbids unsafe code on its own as well as through the
   package, and CI fails a file that does not.
 - CI builds the release twice and fails if the two binaries differ.
+- CI checks `Cargo.lock` against the OSV vulnerability database on every push
+  and pull request, and one last job, `ci passed`, fails unless every other
+  job passed.
 - CI fails if any file still points at the website's old GitHub Pages
   address. Links use https://veilvoice.dev/.
 - The log and quarantine files are always written as whole new files and
