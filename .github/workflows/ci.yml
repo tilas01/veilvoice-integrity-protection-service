@@ -64,6 +64,7 @@ jobs:
         run: |
           python3 tools/docs/wiki.py --self-test
           python3 tools/docs/wiki.py --check
+          python3 tools/docs/publish_wiki.py --self-test
       # A link between documents breaks quietly when a file is renamed or a
       # heading reworded. The same file runs in all three repositories.
       - name: Every link between the Markdown files leads somewhere

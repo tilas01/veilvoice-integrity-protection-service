@@ -5,7 +5,7 @@
     python3 tools/docs/wiki.py           # write wiki/
     python3 tools/docs/wiki.py --check   # fail if wiki/ is out of date
     python3 tools/docs/wiki.py --self-test
-    python3 tools/docs/wiki.py --for-github-wiki DIRECTORY
+    python3 tools/docs/publish_wiki.py wiki CHECKOUT   # the last step before a push to the wiki
 
 A GitHub wiki is a git repository of its own holding flat Markdown pages. Each
 page here is a copy of one document with its links rewritten for the wiki, so
@@ -14,8 +14,9 @@ the check on every push. The same approach as VeilVoice's wiki.
 
 The pages link to each other as `Page.md`, so they also work when you read
 `wiki/` on GitHub, where a bare `Page` is not a file. In the wiki itself
-`Page.md` opens the raw source, so before the pages are pushed to it, run
-`--for-github-wiki` on the copy to take the `.md` off again.
+`Page.md` opens the raw source, so the pages are never copied across by hand:
+`publish_wiki.py` copies them into a checkout of the wiki and takes the `.md`
+off again. It refuses to write into `wiki/` here, which it would break.
 """
 
 import os
@@ -123,22 +124,6 @@ def sidebar():
     return "\n".join(lines) + "\n"
 
 
-# A link to another page of the wiki: a bare page name, `.md` or not.
-PAGE_LINK = re.compile(r"\]\((?!https?:|#|/)(Home|_Sidebar|Doc-[A-Za-z0-9_-]+)(?:\.md)?(#[^)]*)?\)")
-
-
-def for_github_wiki(text):
-    """The same page, with each link to another page in the bare form a wiki uses."""
-    out, fenced = [], False
-    for line in text.split("\n"):
-        if FENCE.match(line):
-            fenced = not fenced
-        elif not fenced:
-            line = PAGE_LINK.sub(lambda m: "](%s%s)" % (m.group(1), m.group(2) or ""), line)
-        out.append(line)
-    return "\n".join(out)
-
-
 def pages():
     result = {"Home.md": home(), "_Sidebar.md": sidebar()}
     for source, page, _, _ in DOCUMENTS:
@@ -164,17 +149,6 @@ def self_test():
         if got != expected:
             failures += 1
             print(f"  MISSED: {text!r} in {source} gave {got!r}, not {expected!r}")
-    for text, expected in (
-        ("[a](Doc-ROADMAP.md#now) [b](Home.md) [c](Doc-LEGAL)",
-         "[a](Doc-ROADMAP#now) [b](Home) [c](Doc-LEGAL)"),
-        ("[d](docs/DESIGN.md) [e](https://example.org/Doc-X.md)",
-         "[d](docs/DESIGN.md) [e](https://example.org/Doc-X.md)"),
-        ("```\n[f](Doc-X.md)\n```", "```\n[f](Doc-X.md)\n```"),
-    ):
-        got = for_github_wiki(text)
-        if got != expected:
-            failures += 1
-            print(f"  MISSED: for_github_wiki({text!r}) gave {got!r}, not {expected!r}")
     try:
         rewrite("[x](../../outside.md)", "docs/DESIGN.md")
         failures += 1
@@ -190,19 +164,6 @@ def self_test():
 def main(argv):
     if "--self-test" in argv:
         return self_test()
-    if argv[:1] == ["--for-github-wiki"]:
-        if len(argv) != 2:
-            print("usage: tools/docs/wiki.py --for-github-wiki DIRECTORY", file=sys.stderr)
-            return 2
-        names = sorted(n for n in os.listdir(argv[1]) if n.endswith(".md"))
-        for name in names:
-            path = os.path.join(argv[1], name)
-            with open(path, encoding="utf-8") as handle:
-                text = handle.read()
-            with open(path, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(for_github_wiki(text))
-        print(f"  {len(names)} page(s) ready for the GitHub wiki")
-        return 0
     wanted = pages()
     if "--check" in argv:
         have = set(os.listdir(WIKI)) if os.path.isdir(WIKI) else set()
