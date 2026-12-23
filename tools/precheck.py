@@ -40,6 +40,8 @@ STEPS = [
     ("the wiki publisher (self-test)", [sys.executable, "tools/docs/publish_wiki.py", "--self-test"]),
     ("the link reader (self-test)", [sys.executable, "tools/audit/md_links.py", "--self-test"]),
     ("every link between the Markdown files leads somewhere", [sys.executable, "tools/audit/md_links.py"]),
+    ("the runner label check (self-test)", [sys.executable, "tools/audit/runner_images.py", "--self-test"]),
+    ("every workflow names its runner image", [sys.executable, "tools/audit/runner_images.py"]),
     ("the ci.yml reader (self-test)", [sys.executable, "tools/precheck.py", "--self-test"]),
     ("this list matches ci.yml", [sys.executable, "tools/precheck.py", "--drift"]),
     ("licences and advisories", ["cargo", "deny", "check"]),

@@ -63,3 +63,8 @@ the heading for what kind of change it is.
   that last moment.
 - A setting's number and a quarantine identifier each have one spelling, and
   a message quoting a setting escapes anything that could drive the terminal.
+
+### Changes
+
+- Every workflow names the runner image it builds on, and a check fails on a
+  label such as `ubuntu-latest` that GitHub can move.

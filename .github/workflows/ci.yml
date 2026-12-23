@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-2025, macos-26, ubuntu-26.04]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -42,7 +42,7 @@ jobs:
 
   rules:
     name: project rules
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -71,6 +71,12 @@ jobs:
         run: |
           python3 tools/audit/md_links.py --self-test
           python3 tools/audit/md_links.py
+      # A label such as ubuntu-latest changes under me when GitHub moves it.
+      # The same file runs in all three repositories.
+      - name: Every workflow names its runner image
+        run: |
+          python3 tools/audit/runner_images.py --self-test
+          python3 tools/audit/runner_images.py
       # tools/precheck.py runs these steps before a push; it must not fall
       # behind this file.
       - name: The local check runs every step CI runs
@@ -80,7 +86,7 @@ jobs:
 
   deny:
     name: licences and advisories
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -90,7 +96,7 @@ jobs:
 
   reproducible:
     name: reproducible release build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -145,7 +151,7 @@ jobs:
     if: always()
     needs: [test, rules, deny, reproducible, osv]
     permissions: {}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - name: Every other job passed
